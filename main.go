@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -22,6 +23,7 @@ type Row struct {
 
 func main() {
 	killPort := -1
+	noColor, forceColor := false, false
 	args := os.Args[1:]
 
 	for i := 0; i < len(args); i++ {
@@ -32,6 +34,10 @@ func main() {
 			}
 			i++
 			killPort = parsePort(args[i])
+		case "--no-color", "--nocolor":
+			noColor = true
+		case "--color":
+			forceColor = true
 		case "-h", "--help":
 			usage()
 			return
@@ -53,6 +59,7 @@ func main() {
 		killOnPort(killPort, rows)
 		return
 	}
+	initColor(noColor, forceColor)
 	printTable(rows)
 }
 
@@ -109,47 +116,121 @@ func killOnPort(port int, rows []Row) {
 func printTable(rows []Row) {
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Port < rows[j].Port })
 
-	headers := []string{"Proto", "Port", "Address", "PID/Process"}
+	headers := [4]string{"Proto", "Port", "Address", "PID/Process"}
 	width := make([]int, 4)
 	for i, h := range headers {
 		width[i] = len(h)
 	}
-	cells := func(r Row) []string {
-		return []string{r.Proto, strconv.Itoa(r.Port), r.Addr, r.PidProc}
+	plainCells := func(r Row) [4]string {
+		return [4]string{r.Proto, strconv.Itoa(r.Port), r.Addr, r.PidProc}
 	}
 	for _, r := range rows {
-		for i, c := range cells(r) {
+		for i, c := range plainCells(r) {
 			if len(c) > width[i] {
 				width[i] = len(c)
 			}
 		}
 	}
 
-	line := "+"
+	border := "+"
 	for _, w := range width {
-		line += repeat('-', w+2) + "+"
+		border += repeat('-', w+2) + "+"
 	}
+	line := dim(border)
+
 	fmt.Println(line)
-	printRow(width, headers)
+	var hc [4]string
+	for i, h := range headers {
+		hc[i] = bold(h)
+	}
+	printRow(width, headers, hc)
 	fmt.Println(line)
 	for _, r := range rows {
-		printRow(width, cells(r))
+		plain := plainCells(r)
+		colored := [4]string{
+			protoColored(r.Proto),
+			green(plain[1]),
+			dim(r.Addr),
+			pidProcColored(r.PidProc),
+		}
+		printRow(width, plain, colored)
 	}
 	fmt.Println(line)
 }
 
-func printRow(width []int, c []string) {
-	fmt.Printf("| %-*s | %-*s | %-*s | %-*s |\n",
-		width[0], c[0], width[1], c[1], width[2], c[2], width[3], c[3])
+// printRow pads by the *plain* cell width so invisible ANSI codes in `colored`
+// don't throw off column alignment.
+func printRow(width []int, plain, colored [4]string) {
+	var b strings.Builder
+	bar := dim("|")
+	b.WriteString(bar)
+	for i := 0; i < 4; i++ {
+		pad := width[i] - len(plain[i])
+		if pad < 0 {
+			pad = 0
+		}
+		b.WriteByte(' ')
+		b.WriteString(colored[i])
+		b.WriteString(repeat(' ', pad))
+		b.WriteByte(' ')
+		b.WriteString(bar)
+	}
+	fmt.Println(b.String())
+}
+
+// --- color ---
+
+var useColor bool
+
+func initColor(disable, force bool) {
+	if force {
+		useColor = true
+		return
+	}
+	if disable || os.Getenv("NO_COLOR") != "" {
+		useColor = false
+		return
+	}
+	fi, err := os.Stdout.Stat()
+	useColor = err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+func colorize(s, code string) string {
+	if !useColor || code == "" {
+		return s
+	}
+	return "\x1b[" + code + "m" + s + "\x1b[0m"
+}
+
+func bold(s string) string  { return colorize(s, "1") }
+func dim(s string) string   { return colorize(s, "2") }
+func green(s string) string { return colorize(s, "1;32") }
+
+func protoColored(p string) string {
+	code := "36" // tcp → cyan
+	if strings.HasPrefix(p, "udp") {
+		code = "33" // udp → yellow
+	}
+	return colorize(p, code)
+}
+
+func pidProcColored(pp string) string {
+	i := strings.IndexByte(pp, '/')
+	if i < 0 {
+		return dim(pp) // "-"
+	}
+	return colorize(pp[:i], "35") + "/" + colorize(pp[i+1:], "34") // pid magenta, name blue
 }
 
 func usage() {
 	fmt.Println(`ports — list listening sockets or kill the process on a port
 
 Usage:
-  ports           list all listening TCP/UDP sockets
-  ports -k PORT   send SIGTERM to the process listening on PORT
-  ports -h        this help`)
+  ports              list all listening TCP/UDP sockets
+  ports -k PORT      send SIGTERM to the process listening on PORT
+  ports --no-color   disable ANSI color (also honors NO_COLOR)
+  ports --color      force color even when piped
+  ports -h           this help`)
 }
 
 func repeat(c byte, n int) string {

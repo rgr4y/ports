@@ -19,10 +19,15 @@ Killing PID 4141 (4141/node) on port 8080...
 ## Usage
 
 ```
-ports           list all listening sockets
-ports -k PORT   SIGTERM the process listening on PORT
-ports -h        help
+ports              list all listening sockets
+ports -k PORT      SIGTERM the process listening on PORT
+ports --no-color   disable ANSI color (also honors NO_COLOR)
+ports --color      force color even when piped
+ports -h           help
 ```
+
+Output is colorized on a TTY (proto tcp/udp, port, PID and process each get
+their own color) and auto-plain when piped or when `NO_COLOR` is set.
 
 ## Install
 

@@ -24,7 +24,9 @@ var appBundleRe = regexp.MustCompile(`/([^/]+)\.app/`)
 func listRows() ([]Row, error) {
 	pidName := psNames()
 
-	out, err := exec.Command("lsof", "-P", "-n").Output()
+	// TCP listeners + all UDP sockets in one pass. UDP has no LISTEN state, so
+	// a bound UDP socket is the closest equivalent.
+	out, err := exec.Command("lsof", "-P", "-n", "-iTCP", "-sTCP:LISTEN", "-iUDP").Output()
 	if err != nil {
 		// lsof exits non-zero when some handles are unreadable but still
 		// prints usable output; only bail if we got nothing.
@@ -36,34 +38,47 @@ func listRows() ([]Row, error) {
 	seen := map[string]bool{}
 	var rows []Row
 	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Scan() // header
 	for sc.Scan() {
-		line := sc.Text()
-		if !strings.Contains(line, "LISTEN") {
-			continue
-		}
-		fields := strings.Fields(line)
+		fields := strings.Fields(sc.Text())
 		if len(fields) < 9 {
 			continue
 		}
-		pid := fields[1]
-		addrPort := fields[len(fields)-2] // last field is "(LISTEN)"
+		typ := fields[4]  // IPv4 / IPv6
+		node := fields[7] // TCP / UDP
 
-		addr, port, ok := splitAddrPort(addrPort)
-		if !ok {
+		// NAME is the last field, unless a "(STATE)" trails it (TCP LISTEN).
+		nameIdx := len(fields) - 1
+		if strings.HasPrefix(fields[nameIdx], "(") {
+			nameIdx--
+		}
+		addrPort := fields[nameIdx]
+		if strings.Contains(addrPort, "->") { // connected socket, not a listener
 			continue
 		}
 
-		key := "tcp\t" + strconv.Itoa(port) + "\t" + addr
+		addr, port, ok := splitAddrPort(addrPort)
+		if !ok {
+			continue // e.g. "*:*" — unbound UDP socket
+		}
+
+		proto := strings.ToLower(node)
+		if typ == "IPv6" {
+			proto += "6"
+		}
+
+		key := proto + "\t" + strconv.Itoa(port) + "\t" + addr
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
 
+		pid := fields[1]
 		name := pidName[pid]
 		if name == "" {
 			name = fields[0]
 		}
-		rows = append(rows, Row{Proto: "tcp", Port: port, Addr: addr, PidProc: pid + "/" + name})
+		rows = append(rows, Row{Proto: proto, Port: port, Addr: addr, PidProc: pid + "/" + name})
 	}
 	return rows, nil
 }
