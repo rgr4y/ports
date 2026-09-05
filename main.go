@@ -206,13 +206,19 @@ func bold(s string) string  { return colorize(s, "1") }
 func dim(s string) string   { return colorize(s, "2") }
 func green(s string) string { return colorize(s, "1;32") }
 
+// 256-color codes so v6 gets a distinct adjacent hue (not just "faint", which
+// tmux and many terminals drop).
+var protoCodes = map[string]string{
+	"tcp":  "38;5;51",  // cyan
+	"tcp6": "38;5;33",  // blue
+	"udp":  "38;5;226", // yellow
+	"udp6": "38;5;208", // orange
+}
+
 func protoColored(p string) string {
-	code := "36" // tcp → cyan
-	if strings.HasPrefix(p, "udp") {
-		code = "33" // udp → yellow
-	}
-	if strings.HasSuffix(p, "6") {
-		code = "2;" + code // v6 → dimmed variant of the same hue
+	code, ok := protoCodes[p]
+	if !ok {
+		code = "36"
 	}
 	return colorize(p, code)
 }
