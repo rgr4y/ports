@@ -211,6 +211,9 @@ func protoColored(p string) string {
 	if strings.HasPrefix(p, "udp") {
 		code = "33" // udp → yellow
 	}
+	if strings.HasSuffix(p, "6") {
+		code = "2;" + code // v6 → dimmed variant of the same hue
+	}
 	return colorize(p, code)
 }
 
