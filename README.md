@@ -31,7 +31,19 @@ their own color) and auto-plain when piped or when `NO_COLOR` is set.
 
 ## Install
 
-Grab the binary for your platform from `dist/`, drop it on `$PATH`:
+Run `install.sh` — it detects this host's OS/arch, picks the matching binary
+from `dist/`, and links it onto `$PATH`:
+
+```sh
+./install.sh                    # symlink dist/<binary> -> ~/bin/ports
+./install.sh /usr/local/bin     # install into a different dir
+INSTALL_MODE=copy ./install.sh  # copy instead of symlink
+```
+
+Symlink (default) keeps `ports` in sync with `./build.sh` rebuilds. Use copy
+when the target machine won't have this repo around (e.g. a server).
+
+Or grab a binary from `dist/` by hand and drop it on `$PATH`:
 
 ```sh
 install -m755 dist/ports-linux-amd64 ~/bin/ports   # or wherever
