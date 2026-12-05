@@ -28,10 +28,20 @@ case "$(uname -m)" in
   arm64|aarch64) arch=arm64 ;;
   x86_64|amd64)  arch=amd64 ;;
   armv7l|armv7|armhf) arch=armv7 ;;
+  armv6l|armv6)  arch=armv6 ;;
+  i386|i486|i586|i686|x86) arch=386 ;;
+  riscv64)       arch=riscv64 ;;
+  mips)
+    # uname -m says "mips" for both endians; check byte order
+    if [ "$(printf '\001\000' | od -An -tx2 | tr -d ' ')" = "0001" ]; then
+      arch=mipsle
+    else
+      arch=mips
+    fi ;;
   *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
 esac
 
-# armv7 is Linux-only in dist/
+# everything but amd64/arm64 is Linux-only in dist/
 bin="dist/ports-${os}-${arch}"
 
 if [ ! -x "$repo/$bin" ]; then

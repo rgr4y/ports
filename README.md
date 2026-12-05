@@ -66,6 +66,11 @@ containers, distroless. Targets:
 | `ports-linux-amd64`   | x86_64                                 |
 | `ports-linux-arm64`   | aarch64 (64-bit ARM, incl. Pi 4+)     |
 | `ports-linux-armv7`   | 32-bit ARM (older Pi, 32-bit boards)  |
+| `ports-linux-armv6`   | ARMv6 (Pi Zero / Pi 1)                 |
+| `ports-linux-386`     | 32-bit x86                             |
+| `ports-linux-riscv64` | RISC-V 64                              |
+| `ports-linux-mips`    | MIPS big-endian, softfloat (routers) — plain static, no PIE |
+| `ports-linux-mipsle`  | MIPS little-endian, softfloat (routers) — plain static, no PIE |
 | `ports-darwin-amd64`  | Intel Mac                              |
 | `ports-darwin-arm64`  | Apple Silicon Mac                      |
 
@@ -90,11 +95,17 @@ Run as root for full resolution.
 
 ```sh
 ./build.sh        # cross-compiles all targets into dist/ + SHA256SUMS
+./build.sh linux-armv7 darwin-arm64   # just these
+./build.sh --list # target names
 go build -o ports .   # just the host binary
 ```
 
 Requires Go 1.26+ and `zig` (`brew install zig`) for the Linux static-PIE
 targets. macOS targets and the host build need only Go. No external Go modules.
+
+CI (`.github/workflows/build.yml`) builds every `--list` target as its own
+matrix job on each push/PR. Pushing a `v*` tag publishes all binaries +
+`SHA256SUMS` as a GitHub release.
 
 ## Files
 
