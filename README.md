@@ -32,16 +32,17 @@ their own color) and auto-plain when piped or when `NO_COLOR` is set.
 ## Install
 
 Run `install.sh` — it detects this host's OS/arch, picks the matching binary
-from `dist/`, and links it onto `$PATH`:
+from `dist/`, and copies it to `/usr/local/bin` (via `sudo` if that isn't
+writable):
 
 ```sh
-./install.sh                    # symlink dist/<binary> -> ~/bin/ports
-./install.sh /usr/local/bin     # install into a different dir
-INSTALL_MODE=copy ./install.sh  # copy instead of symlink
+./install.sh                       # copy dist/<binary> -> /usr/local/bin/ports
+./install.sh ~/bin                 # install into a different dir
+INSTALL_MODE=symlink ./install.sh  # symlink instead of copy
 ```
 
-Symlink (default) keeps `ports` in sync with `./build.sh` rebuilds. Use copy
-when the target machine won't have this repo around (e.g. a server).
+Symlink keeps `ports` in sync with `./build.sh` rebuilds, but needs the repo
+to stay put.
 
 Or grab a binary from `dist/` by hand and drop it on `$PATH`:
 
