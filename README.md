@@ -94,7 +94,8 @@ Run as root for full resolution.
 ## Build
 
 ```sh
-./build.sh        # cross-compiles all targets into dist/ + SHA256SUMS
+./build.sh        # this host's target only (falls back to plain static if no zig)
+./build.sh all    # cross-compiles all targets into dist/ + SHA256SUMS
 ./build.sh linux-armv7 darwin-arm64   # just these
 ./build.sh --list # target names
 go build -o ports .   # just the host binary

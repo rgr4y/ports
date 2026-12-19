@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cross-compile ports into dist/.
 #
-#   ./build.sh                  # all targets + SHA256SUMS
+#   ./build.sh                  # just this host's target
+#   ./build.sh all              # all targets + SHA256SUMS
 #   ./build.sh linux-armv7 ...  # just these targets (no checksum, dist/ kept)
 #   ./build.sh --list           # print target names (used by CI matrix)
 #
@@ -37,6 +38,10 @@ if [ "${1:-}" = "--list" ]; then
   exit 0
 fi
 
+# host target name, e.g. linux-arm64, linux-armv7
+host="$(go env GOOS)-$(go env GOARCH)"
+case "$host" in *-arm) host="${host}v$(go env GOARM | cut -d, -f1)" ;; esac
+
 build() {
   local name="$1" goos="$2" goarch="$3" variant="$4" ztarget="$5"
   local out="dist/ports-${name}"
@@ -45,7 +50,13 @@ build() {
 
   if [ "$ztarget" != "-" ]; then
     if ! command -v zig >/dev/null 2>&1; then
-      echo "WARNING: zig not found — skipping ${out} (brew install zig)" >&2
+      if [ "$name" = "$host" ]; then
+        # native build needs no cross toolchain; plain static, not static-PIE
+        echo "zig not found — building ${out} natively (static, CGO off, not PIE)" >&2
+        CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$out" .
+      else
+        echo "WARNING: zig not found — skipping ${out} (brew install zig)" >&2
+      fi
       return 0
     fi
     echo "building ${out} (zig/musl static-pie)"
@@ -63,7 +74,9 @@ build() {
 
 mkdir -p dist
 
-if [ $# -gt 0 ]; then
+[ $# -gt 0 ] || set -- "$host"
+
+if [ "$1" != "all" ]; then
   for want in "$@"; do
     line="$(echo "$TARGETS" | awk -v t="$want" '$1==t')"
     [ -n "$line" ] || { echo "unknown target: $want (see --list)" >&2; exit 1; }
